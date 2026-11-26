@@ -1,0 +1,50 @@
+{
+  "data_root": "data/mimiciv/2.2",
+  "dataset_version": "2.2",
+  "feature_schema_version": 5,
+  "observation_hours": 24,
+  "outcome_end_hours": 168,
+  "age_strictly_greater_than": 18,
+  "icu_policy": "first_per_patient",
+  "urine_max_gap_hours": 6,
+  "urine_first_record_policy": "anchor_only",
+  "baseline_urine_policy": "one_complete_6h_window",
+  "creatinine_reference_policy": "pre_icu_or_first_observation",
+  "negative_urine_policy": "daily_complete_6h_window",
+  "urine_label_timing": "retrospective_uniform",
+  "creatinine_max_gap_hours": 36,
+  "creatinine_endpoint_freshness_hours": 24,
+  "weight_lookback_days": 14,
+  "early_aki_scope": "current_encounter",
+  "outcome_followup": "icu_discharge",
+  "uo_outcome_window": "after_landmark",
+  "training_baseline": "retrospective",
+  "baseline_requirement": "observed_aki_only",
+  "aki_criteria": "creatinine_and_urine",
+  "outcome_min_stage": 1,
+  "outcome_design": "landmark",
+  "chunk_size": 250000,
+  "seed": 42,
+  "train_fraction": 0.6,
+  "validation_fraction": 0.2,
+  "test_fraction": 0.2,
+  "missing_fraction_limit": 0.2,
+  "cv_folds": 5,
+  "bootstrap_iterations": 1000,
+  "models": [
+    "lr",
+    "rf",
+    "xgboost",
+    "mlp"
+  ],
+  "exploratory_models": [
+    "mlp"
+  ],
+  "feature_sets": [
+    "baseline",
+    "advanced"
+  ],
+  "selection_metric": "average_precision",
+  "threshold_policy": "validation_youden",
+  "n_jobs": 1
+}

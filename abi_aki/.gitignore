@@ -1,0 +1,45 @@
+# Local data, derived patient records and fitted models
+data/
+artifacts/
+*.csv
+*.csv.gz
+*.tsv
+*.parquet
+*.feather
+*.pkl
+*.pickle
+*.joblib
+*.npy
+*.npz
+*.pt
+*.pth
+*.h5
+*.dcm
+*.log
+
+# Environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+build/
+dist/
+.DS_Store
+
+# Credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+.aws/
+.ssh/
+credentials*.json
+*service-account*.json
+*service_account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+.netrc
