@@ -88,5 +88,28 @@ class InterfaceTests(unittest.TestCase):
                 infer(model, data / "features.csv", root / "wrong_window.csv")
 
 
+class DataRootTests(unittest.TestCase):
+    def test_cli_argument_beats_environment_beats_config(self):
+        from abi_aki.config import DATA_ROOT_ENV, resolve_data_root
+        with tempfile.TemporaryDirectory() as temp:
+            cli, env = Path(temp) / "cli", Path(temp) / "env"
+            with patch.dict("os.environ", {DATA_ROOT_ENV: str(env)}):
+                self.assertEqual(resolve_data_root(load_config(), str(cli))["data_root"], str(cli.resolve()))
+                self.assertEqual(resolve_data_root(load_config())["data_root"], str(env.resolve()))
+            with patch.dict("os.environ", {}, clear=True):
+                config = load_config()
+                expected = str(Path(config["data_root"]).resolve())
+                self.assertEqual(resolve_data_root(config)["data_root"], expected)
+
+    def test_wrong_data_root_stops_before_writing_outputs(self):
+        import preprocess
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "out"
+            with self.assertRaises(SystemExit) as stop:
+                preprocess.main(["--data-root", str(Path(temp) / "nowhere"), "--output-dir", str(output)])
+            self.assertIn("--data-root", str(stop.exception))
+            self.assertFalse(output.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

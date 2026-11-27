@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 from pathlib import Path
 
 
@@ -12,6 +13,29 @@ PREPROCESS_KEYS = ["data_root", "dataset_version", "feature_schema_version", "ob
                    "creatinine_max_gap_hours", "creatinine_endpoint_freshness_hours",
                    "weight_lookback_days", "early_aki_scope", "outcome_followup", "uo_outcome_window", "training_baseline", "baseline_requirement",
                    "aki_criteria", "outcome_min_stage", "outcome_design"]
+
+
+DATA_ROOT_ENV = "ABI_AKI_DATA_ROOT"
+
+
+def resolve_data_root(config, data_root=None):
+    """Pick the MIMIC-IV release directory: --data-root > $ABI_AKI_DATA_ROOT > config "data_root".
+
+    The chosen path is stored as an absolute path, so a prepared directory records exactly which
+    release it was built from.
+    """
+    chosen = data_root or os.environ.get(DATA_ROOT_ENV) or config["data_root"]
+    config["data_root"] = str(Path(chosen).expanduser().resolve())
+    return config
+
+
+def require_data_root(root):
+    """Fail early with a readable message instead of a 'skipped' status when the path is wrong."""
+    root = Path(root)
+    missing = [name for name in ["hosp", "icu"] if not (root / name).is_dir()]
+    if missing:
+        raise SystemExit(f"MIMIC-IV data root {root} has no {'/'.join(missing)}/ folder. "
+                         f"Pass --data-root /path/to/mimiciv/2.2 or set {DATA_ROOT_ENV}.")
 
 
 def load_config(path=None):

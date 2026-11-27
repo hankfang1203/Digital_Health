@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .config import load_config
+from .config import load_config, require_data_root, resolve_data_root
 from .data_audit import inspect_dataset, write_json
 
 
@@ -13,10 +13,12 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     audit = sub.add_parser("audit")
     audit.add_argument("--config")
+    audit.add_argument("--data-root", help="MIMIC-IV 2.2 directory (default: $ABI_AKI_DATA_ROOT, else config)")
     audit.add_argument("--output", default="reports/data_status.json")
     audit.add_argument("--headers-only", action="store_true", help="Quick inventory; files remain unverified")
     prep = sub.add_parser("prepare")
     prep.add_argument("--config")
+    prep.add_argument("--data-root", help="MIMIC-IV 2.2 directory (default: $ABI_AKI_DATA_ROOT, else config)")
     prep.add_argument("--output", required=True)
     fit = sub.add_parser("train")
     fit.add_argument("--config")
@@ -37,12 +39,16 @@ def main(argv=None):
     demo.add_argument("--patients", type=int, default=180)
     args = parser.parse_args(argv)
     if args.command == "audit":
-        report = inspect_dataset(load_config(args.config)["data_root"], verify=not args.headers_only)
+        config = resolve_data_root(load_config(args.config), args.data_root)
+        require_data_root(config["data_root"])
+        report = inspect_dataset(config["data_root"], verify=not args.headers_only)
         write_json(args.output, report)
         print(report["pipeline_status"])
     elif args.command == "prepare":
         from .prepare import prepare
-        complete = prepare(load_config(args.config), args.output)
+        config = resolve_data_root(load_config(args.config), args.data_root)
+        require_data_root(config["data_root"])
+        complete = prepare(config, args.output)
         print("prepared" if complete else "skipped; see status.json")
     elif args.command == "train":
         from .modeling import train
