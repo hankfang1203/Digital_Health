@@ -425,7 +425,7 @@ Baseline LR 測試集 AUROC：v4（8 個 Baseline 特徵，無體重）0.556 →
 - 尚未執行：以 v5 特徵（含入院體重）重跑四個敏感度分析 S1/S2/S3/G，且這次包含 MLP。
 
 ```bash
-cd /path/to/Digital_Health/abi_aki
+cd /path/to/Digital_Health
 P=artifacts/mimic_v5_preprocessed_20261126
 O=artifacts/sensitivity_v5_20261126
 # 1) 重新標記（只改標籤，不需重抽原始資料；每組約 10 分鐘）
@@ -482,7 +482,7 @@ done
 環境：專案 `.venv` 已建立，直接用 `.venv/bin/python`（見 `README.md` §1）。工作目錄為 ROOT。**所有輸出都要用新的目錄**，程式會拒絕覆寫既有的前處理或訓練結果。
 
 ```bash
-cd /path/to/Digital_Health/abi_aki
+cd /path/to/Digital_Health
 
 # 1) 前處理（只需跑一次；v5 已完成於 artifacts/mimic_v5_preprocessed_20261126）
 .venv/bin/python preprocess.py \
