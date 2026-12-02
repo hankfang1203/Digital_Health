@@ -429,7 +429,7 @@ ORDER BY subject_id;
 --     1 AS step,
 --     'All ICU stays' AS stage,
 --     COUNT(*) AS n
--- FROM `physionet-data.mimiciv_v3_1_icu.icustays`
+-- FROM `physionet-data.mimiciv_3_1_icu.icustays`
 
 -- UNION ALL
 
