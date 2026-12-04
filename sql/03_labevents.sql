@@ -13,7 +13,7 @@ WITH
 -- A. Define cohort-specific time boundaries
 -- ==================================================
 -- Retain laboratory measurements from seven days
--- before ICU admission.
+-- before ICU admission, or before encounter start for creatinine only.
 --
 -- End extraction at ICU discharge or ICU hour 168,
 -- whichever occurs first.
@@ -28,6 +28,7 @@ cohort_bounds AS (
             CAST(intime AS DATETIME),
             INTERVAL 7 DAY
         ) AS extraction_start,
+        DATETIME_SUB(LEAST(CAST(intime AS DATETIME), COALESCE(CAST(admittime AS DATETIME), CAST(intime AS DATETIME)), COALESCE(CAST(edregtime AS DATETIME), CAST(intime AS DATETIME))), INTERVAL 7 DAY) AS creat_start,
 
         LEAST(
             CAST(outtime AS DATETIME),
@@ -109,7 +110,7 @@ selected_lab_events AS (
         le.valuenum,
         le.valueuom,
 
-        c.extraction_start,
+        IF(le.itemid = 50912, c.creat_start, c.extraction_start) AS extraction_start,
         c.extraction_end
 
     FROM `physionet-data.mimiciv_3_1_hosp.labevents` AS le

@@ -21,11 +21,12 @@ SELECT
     o.subject_id,
     o.chartdate,
     o.result_name,
-    o.result_value
+    o.result_value,
+    o.seq_num
 FROM `physionet-data.mimiciv_3_1_hosp.omr` o
 INNER JOIN cohort_bounds c USING (subject_id)
 
 -- C. Restrict the measurement type and time window.
-WHERE o.result_name = 'Weight (Lbs)'
+WHERE o.result_name IN ('Weight (Lbs)', 'Weight')
   AND CAST(o.chartdate AS DATETIME)
       BETWEEN c.lookback_start AND c.intime;

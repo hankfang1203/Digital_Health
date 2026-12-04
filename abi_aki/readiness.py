@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from .storage import prepared_metadata_path
+
 LABEL_STATUSES = {"positive", "negative", "unknown_baseline", "unknown_outcome", "censored_before_prediction",
                   "censored_before_horizon", "excluded_preexisting_aki", "excluded_evolving_at_landmark"}
 ELIGIBILITY_STATUSES = {"eligible", "unknown_baseline", "preexisting_aki", "not_in_icu_at_prediction"}
@@ -85,7 +87,7 @@ def assess_training_data(features, labels, training_baseline="retrospective"):
 
 def read_training_data(prepared):
     prepared = Path(prepared)
-    config_path = prepared / "config.json"
+    config_path = prepared_metadata_path(prepared, "config.json")
     policy = json.loads(config_path.read_text()).get("training_baseline", "landmark") if config_path.exists() else "retrospective"
     return assess_training_data(pd.read_csv(prepared / "features.csv"), pd.read_csv(prepared / "labels.csv"), policy)
 

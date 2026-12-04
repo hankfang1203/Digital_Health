@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .config import load_config, require_data_root, resolve_data_root
 from .data_audit import inspect_dataset, write_json
+from .storage import prepared_metadata_path
 
 
 def main(argv=None):
@@ -52,7 +53,7 @@ def main(argv=None):
         print("prepared" if complete else "skipped; see status.json")
     elif args.command == "train":
         from .modeling import train
-        config = load_config(args.config or str(Path(args.prepared) / "config.json"))
+        config = load_config(args.config or prepared_metadata_path(args.prepared, "config.json"))
         result = train(args.prepared, args.output, config, args.quick)
         print("selected:", result["selected_experiment"])
     elif args.command == "infer":

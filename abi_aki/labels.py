@@ -107,6 +107,23 @@ def select_weight(weights, intime, lookback_days, latest_time, stored_by=None):
     return None, "missing"
 
 
+def reference_weight(numeric, intime, lookback_days, latest_time, stored_by=None):
+    selected = select_weight(numeric.loc[numeric.feature.eq("weight")], intime, lookback_days, latest_time, stored_by)
+    if selected[0] is not None:
+        return selected
+    fallback = numeric.loc[numeric.feature.eq("fallback_lb")]
+    if stored_by is not None:
+        fallback = fallback.loc[fallback.storetime <= stored_by]
+    fallback = fallback.sort_values(["charttime", "storetime", "value"], na_position="first").drop_duplicates("charttime", keep="last")
+    value, source = select_weight(fallback, intime, lookback_days, latest_time)
+    return value, "226531_" + source if value is not None else source
+
+
+def history_start(stay, config):
+    anchor = encounter_start(stay, config) if config.get("variant") == "updated_v1" else stay.intime
+    return anchor - pd.Timedelta(days=7)
+
+
 def encounter_start(stay, config):
     """Earliest time at which an AKI criterion counts as early AKI of this encounter."""
     if config["early_aki_scope"] == "lookback":
@@ -201,9 +218,9 @@ def landmark_assessment(stay, numeric, urine, rrt, config):
         if pd.notna(time) and time <= cutoff:
             return {"eligibility_status": "not_in_icu_at_prediction", "eligibility_reason_codes": "left_icu_or_died_at_or_before_landmark"}
     known = numeric.loc[(numeric.charttime <= cutoff) & numeric.storetime.notna() & (numeric.storetime <= cutoff)]
-    creat = known.loc[known.feature.eq("creatinine") & (known.charttime >= stay.intime - pd.Timedelta(days=7))]
+    creat = known.loc[known.feature.eq("creatinine") & (known.charttime >= history_start(stay, config))]
     stages = creatinine_stages(creat)
-    weight, weight_source = select_weight(known.loc[known.feature.eq("weight")], stay.intime, config["weight_lookback_days"], cutoff)
+    weight, weight_source = reference_weight(known, stay.intime, config["weight_lookback_days"], cutoff)
     intervals = urine_intervals(available_urine(urine, stay.intime, cutoff), stay.intime,
                                 config["observation_hours"], config["urine_max_gap_hours"], config["urine_first_record_policy"])
     uo = urine_stages(intervals, weight, stay.intime, config["observation_hours"])
@@ -271,9 +288,9 @@ def label_stay_icu_any_time(stay, numeric, urine, rrt, config):
             followup = min(followup, time)
     followup_hours = (followup - stay.intime).total_seconds() / 3600
     numeric = numeric.loc[numeric.charttime <= followup]
-    creat = numeric.loc[numeric.feature.eq("creatinine") & (numeric.charttime >= stay.intime - pd.Timedelta(days=7))]
+    creat = numeric.loc[numeric.feature.eq("creatinine") & (numeric.charttime >= history_start(stay, config))]
     scr = creatinine_stages(creat)
-    weight, weight_source = select_weight(numeric.loc[numeric.feature.eq("weight")], stay.intime, config["weight_lookback_days"], followup)
+    weight, weight_source = reference_weight(numeric, stay.intime, config["weight_lookback_days"], followup)
     intervals = urine_intervals(urine, stay.intime, followup_hours, config["urine_max_gap_hours"], config["urine_first_record_policy"])
     uo = urine_stages(intervals, weight, stay.intime, followup_hours, retrospective=True)
     use_uo = config["aki_criteria"] == "creatinine_and_urine"
@@ -313,10 +330,10 @@ def label_stay(stay, numeric, urine, rrt, config):
     died_in_followup = bool(pd.notna(death) and death <= followup)
     followup_hours = (followup - stay.intime).total_seconds() / 3600
     numeric = numeric.loc[numeric.charttime <= followup]
-    creat = numeric.loc[numeric.feature.eq("creatinine") & (numeric.charttime >= stay.intime - pd.Timedelta(days=7))]
+    creat = numeric.loc[numeric.feature.eq("creatinine") & (numeric.charttime >= history_start(stay, config))]
     scr = creatinine_stages(creat)
     # Retrospective labels: one fixed weight known any time through the 7-day horizon.
-    weight, weight_source = select_weight(numeric.loc[numeric.feature.eq("weight")], stay.intime, config["weight_lookback_days"], end)
+    weight, weight_source = reference_weight(numeric, stay.intime, config["weight_lookback_days"], end)
     intervals = urine_intervals(urine, stay.intime, followup_hours, config["urine_max_gap_hours"], config["urine_first_record_policy"])
     retrospective = config["urine_label_timing"] == "retrospective_uniform"
     uo = urine_stages(intervals, weight, stay.intime, followup_hours, retrospective=retrospective)
@@ -355,6 +372,7 @@ def label_stay(stay, numeric, urine, rrt, config):
         "baseline_creatinine_assessable": detail["creatinine_assessable"],
         "baseline_urine_assessable": detail["urine_assessable"],
         "baseline_confirmed": bool(baseline_known),
+        "early_scr": bool((scr.stage.gt(0) & scr.charttime.between(start, cutoff)).any()),
         "weight_kg": weight, "weight_source": weight_source,
         "urine_coverage_hours": covered_volume(intervals, 0, followup_hours)[1],
         "followup_hours": float(followup_hours),

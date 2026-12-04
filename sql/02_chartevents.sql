@@ -38,8 +38,7 @@ cohort_bounds AS (
 -- ==================================================
 -- B. Select relevant chart observations
 -- ==================================================
--- Join by stay_id and retain the original team's
--- 39 item IDs, values, units and timestamps.
+-- Join by stay_id and retain the original 39 plus five custom IDs, values, units and timestamps.
 
 selected_chart_events AS (
     SELECT
@@ -86,7 +85,7 @@ selected_chart_events AS (
         223761, 223762,
 
         -- Weight
-        226512, 224639,
+        226512, 224639, 226531,
 
         -- Height
         226707, 226730,
@@ -104,7 +103,8 @@ selected_chart_events AS (
         224144, 224145, 224153, 226457,
 
         -- Textual RRT indicators
-        227290, 225965
+        227290, 225965,
+        226732, 223849, 229314, 223848
     )
 ),
 
@@ -137,7 +137,7 @@ filtered_chart_events AS (
 
         OR (
             itemid IN (
-                226512, 224639,
+                226512, 224639, 226531,
                 226707, 226730
             )
 

@@ -46,6 +46,22 @@ class InterfaceTests(unittest.TestCase):
                     train_inference.main(["--data-dir", str(data), "--output-dir", str(output), "--model-output", str(target)])
             self.assertEqual(target.read_text(), "preserve this prediction CSV")
 
+    def test_training_entrypoint_reads_config_from_metadata(self):
+        from abi_aki.data_audit import write_json
+        from abi_aki.readiness import TrainingDataError
+
+        with tempfile.TemporaryDirectory() as temp:
+            data = Path(temp) / "prepared"
+            config = load_config()
+            config["dataset_version"] = "3.1"
+            write_json(data / "metadata" / "config.json", config)
+            (data / "features.csv").write_text("stay_id\n1\n")
+            with patch.object(train_inference, "train", side_effect=TrainingDataError("Synthetic stop")) as train:
+                with self.assertRaises(SystemExit) as stop:
+                    train_inference.main(["--data-dir", str(data), "--output-dir", str(Path(temp) / "run")])
+            self.assertEqual(stop.exception.code, 2)
+            self.assertEqual(train.call_args.args[2]["dataset_version"], "3.1")
+
     def test_missing_saved_model_never_trains(self):
         with tempfile.TemporaryDirectory() as temp:
             data = Path(temp) / "data"; data.mkdir()

@@ -36,7 +36,7 @@ WITH expected AS (
     FROM `physionet-data.mimiciv_3_1_hosp.omr` o
     JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` c
         USING (subject_id)
-    WHERE o.result_name = 'Weight (Lbs)'
+    WHERE o.result_name IN ('Weight (Lbs)', 'Weight')
       AND CAST(o.chartdate AS DATETIME)
           BETWEEN DATETIME_SUB(
               CAST(c.intime AS DATETIME),
@@ -57,7 +57,7 @@ actual AS (
         COUNTIF(o.chartdate IS NULL)
             AS missing_chartdate,
 
-        COUNTIF(o.result_name IS DISTINCT FROM 'Weight (Lbs)')
+        COUNTIF(o.result_name IS NULL OR o.result_name NOT IN ('Weight (Lbs)', 'Weight'))
             AS unexpected_result_names,
 
         COUNTIF(
@@ -75,7 +75,7 @@ actual AS (
                 o.subject_id,
                 o.chartdate,
                 o.result_name,
-                o.result_value
+                o.result_value, o.seq_num
             )
         )) AS repeated_identical_rows
 
@@ -115,6 +115,7 @@ WITH weights AS (
     FROM `mimic-iv-data-515903.abi_aki_v31.omr` o
     JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` c
         USING (subject_id)
+    WHERE o.result_name = 'Weight (Lbs)'
 ),
 
 flags AS (
@@ -397,3 +398,7 @@ SELECT
 FROM scoped
 GROUP BY scope, mode
 ORDER BY scope, mode;
+
+-- Original projection drops seq_num and retains only Weight (Lbs).
+SELECT result_name, COUNT(*) AS rows_in_export, COUNTIF(seq_num IS NULL) AS missing_sequence
+FROM `mimic-iv-data-515903.abi_aki_v31.omr` GROUP BY result_name;

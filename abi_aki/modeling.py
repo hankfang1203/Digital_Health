@@ -19,6 +19,7 @@ from .config import PREPROCESS_KEYS, validate_config
 from .features import feature_groups
 from .preprocessing import TabularPreprocessor
 from .readiness import ELIGIBILITY_STATUSES, SCORABLE, read_training_data, require_trainable
+from .storage import prepared_metadata_path
 
 
 class BalancedXGBoost(ClassifierMixin, BaseEstimator):
@@ -133,7 +134,7 @@ def train(prepared, output, config, quick=False):
     output = Path(output)
     if (output / "experiment.json").exists() or (output / "models").exists():
         raise FileExistsError("Choose a new run directory; do not overwrite a trained experiment")
-    source_config = json.loads((Path(prepared) / "config.json").read_text())
+    source_config = json.loads(prepared_metadata_path(prepared, "config.json").read_text())
     for key in PREPROCESS_KEYS:
         if config[key] != source_config.get(key):
             raise ValueError(f"Prepared data/config mismatch: {key}")

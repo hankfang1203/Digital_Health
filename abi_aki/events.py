@@ -84,10 +84,10 @@ def normalize_numeric(frame, mapping):
     return frame.dropna(subset=["feature", "value", "charttime"])
 
 
-def outpatient_weights(root, limit, lookback_hours):
+def outpatient_weights(root, limit, lookback_hours, reader=read_table):
     """OMR 'Weight (Lbs)' within the pre-ICU lookback; date-only, so charted/stored at 00:00 of chartdate."""
     columns = ["subject_id", "chartdate", "result_name", "result_value"]
-    omr = read_table(root, "hosp/omr.csv.gz", columns)
+    omr = reader(root, "hosp/omr.csv.gz", columns)
     omr = omr.loc[omr.result_name.eq("Weight (Lbs)") & omr.subject_id.isin(limit.subject_id)].copy()
     omr["charttime"] = pd.to_datetime(omr.chartdate, errors="coerce")
     omr["value"] = pd.to_numeric(omr.result_value, errors="coerce") * 0.45359237
@@ -98,16 +98,16 @@ def outpatient_weights(root, limit, lookback_hours):
     return omr[EMPTY_EVENTS]
 
 
-def extract_events(root, cohort, config):
+def extract_events(root, cohort, config, *, reader=read_table, chunks=filtered_chunks):
     ids = set(cohort.stay_id)
     subjects = set(cohort.subject_id)
     chunksize = config["chunk_size"]
     lab_map = LAB_ITEMS.copy()
-    lab_dictionary = read_table(root, "hosp/d_labitems.csv.gz")
+    lab_dictionary = reader(root, "hosp/d_labitems.csv.gz")
     for feature, label, fluid in [("myoglobin", "Myoglobin", "Blood"), ("proteinuria", "Protein", "Urine")]:
         selected = lab_dictionary.label.eq(label) & lab_dictionary.fluid.eq(fluid)
         lab_map.update({int(i): feature for i in lab_dictionary.loc[selected, "itemid"]})
-    item_dictionary = read_table(root, "icu/d_items.csv.gz")
+    item_dictionary = reader(root, "icu/d_items.csv.gz")
     med_map = {}
     for name, pattern in MEDICATIONS.items():
         for itemid in item_dictionary.loc[item_dictionary.label.str.contains(pattern, na=False, regex=True), "itemid"]:
@@ -123,7 +123,7 @@ def extract_events(root, cohort, config):
         return frame.loc[keep].drop(columns=["intime", "outtime", "end"])
     numeric, urine, rrt, meds = [], [], [], []
     labcols = ["subject_id", "hadm_id", "itemid", "charttime", "storetime", "valuenum", "valueuom"]
-    for part in filtered_chunks(root, "hosp/labevents.csv.gz", "subject_id", subjects, labcols, chunksize, set(lab_map)):
+    for part in chunks(root, "hosp/labevents.csv.gz", "subject_id", subjects, labcols, chunksize, set(lab_map)):
         part = normalize_numeric(part, lab_map)
         part["source_hadm_id"] = part.hadm_id
         # Subject+time linkage permits prior labs with missing hadm_id; one index stay per subject.
@@ -133,7 +133,7 @@ def extract_events(root, cohort, config):
         numeric.append(part[EMPTY_EVENTS])
     chartcols = labcols + ["stay_id", "value"]
     weight_lookback_hours = 24 * config["weight_lookback_days"]
-    for part in filtered_chunks(root, "icu/chartevents.csv.gz", "stay_id", ids, chartcols, chunksize, set(CHART_ITEMS) | RRT_CHART):
+    for part in chunks(root, "icu/chartevents.csv.gz", "stay_id", ids, chartcols, chunksize, set(CHART_ITEMS) | RRT_CHART):
         part = within_stay(part, "charttime", lookback_hours=weight_lookback_hours)
         part = part.merge(limit[["stay_id", "intime"]], on="stay_id", validate="many_to_one")
         part = part.loc[(part.charttime >= part.intime) | part.itemid.isin(BODY_SIZE_ITEMS)].drop(columns="intime")
@@ -146,7 +146,7 @@ def extract_events(root, cohort, config):
                                  "storetime": pd.to_datetime(part.loc[active, "storetime"], errors="coerce")}))
         numeric.append(normalize_numeric(part, CHART_ITEMS)[EMPTY_EVENTS])
     outcols = ["subject_id", "hadm_id", "stay_id", "itemid", "charttime", "storetime", "value", "valueuom"]
-    for part in filtered_chunks(root, "icu/outputevents.csv.gz", "stay_id", ids, outcols, chunksize, URINE_ITEMS):
+    for part in chunks(root, "icu/outputevents.csv.gz", "stay_id", ids, outcols, chunksize, URINE_ITEMS):
         part = within_stay(part, "charttime")
         part["value"] = pd.to_numeric(part.value, errors="coerce")
         valid = part.value.ge(0) & part.valueuom.fillna("").str.lower().eq("ml")
@@ -158,7 +158,7 @@ def extract_events(root, cohort, config):
             part[name] = pd.to_datetime(part[name], errors="coerce")
         urine.append(part.dropna(subset=["charttime"]))
     incols = ["subject_id", "hadm_id", "stay_id", "itemid", "starttime", "endtime", "storetime", "amount", "amountuom", "statusdescription"]
-    for part in filtered_chunks(root, "icu/inputevents.csv.gz", "stay_id", ids, incols, chunksize):
+    for part in chunks(root, "icu/inputevents.csv.gz", "stay_id", ids, incols, chunksize):
         part = within_stay(part, "starttime", lookback_hours=168)
         part = part.loc[part.statusdescription.ne("Rewritten") & pd.to_numeric(part.amount, errors="coerce").gt(0)].copy()
         for name in ["starttime", "endtime", "storetime"]:
@@ -169,14 +169,14 @@ def extract_events(root, cohort, config):
         meds.append(part)
     proccols = ["stay_id", "itemid", "starttime", "endtime", "storetime", "value"]
     ventilation = []
-    for part in filtered_chunks(root, "icu/procedureevents.csv.gz", "stay_id", ids, proccols, chunksize, RRT_PROCEDURES | {225792}):
+    for part in chunks(root, "icu/procedureevents.csv.gz", "stay_id", ids, proccols, chunksize, RRT_PROCEDURES | {225792}):
         part = within_stay(part, "starttime", lookback_hours=168)
         for name in ["starttime", "endtime", "storetime"]:
             part[name] = pd.to_datetime(part[name], errors="coerce")
         part = part.loc[pd.to_numeric(part.value, errors="coerce").gt(0)]
         rrt.append(part.loc[part.itemid.isin(RRT_PROCEDURES), ["stay_id", "starttime", "storetime"]].rename(columns={"starttime": "charttime"}))
         ventilation.append(part.loc[part.itemid.eq(225792)])
-    numeric.append(outpatient_weights(root, limit, weight_lookback_hours))
+    numeric.append(outpatient_weights(root, limit, weight_lookback_hours, reader))
     def combine(parts, columns):
         return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=columns)
     events = combine(numeric, EMPTY_EVENTS)

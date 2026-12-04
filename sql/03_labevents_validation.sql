@@ -38,7 +38,7 @@ SELECT
         AS cohort_identifier_mismatches,
     COUNTIF(le.charttime IS NULL
          OR CAST(le.charttime AS DATETIME) < DATETIME_SUB(
-                CAST(c.intime AS DATETIME), INTERVAL 7 DAY)
+                IF(le.itemid = 50912, LEAST(CAST(c.intime AS DATETIME), COALESCE(CAST(c.admittime AS DATETIME), CAST(c.intime AS DATETIME)), COALESCE(CAST(c.edregtime AS DATETIME), CAST(c.intime AS DATETIME))), CAST(c.intime AS DATETIME)), INTERVAL 7 DAY)
          OR CAST(le.charttime AS DATETIME) > LEAST(
                 CAST(c.outtime AS DATETIME), CAST(c.horizon_end AS DATETIME)))
         AS invalid_time_bounds,
@@ -321,3 +321,8 @@ SELECT population, COUNT(*) AS total_stays,
 FROM diagnostic_groups
 GROUP BY population
 ORDER BY population;
+
+-- Original subset uses this lower bound for every item.
+SELECT COUNT(*) AS expanded_rows,
+ COUNTIF(CAST(le.charttime AS DATETIME) >= DATETIME_SUB(CAST(c.intime AS DATETIME), INTERVAL 7 DAY)) AS original_rows
+FROM `mimic-iv-data-515903.abi_aki_v31.labevents` le JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` c USING (stay_id);

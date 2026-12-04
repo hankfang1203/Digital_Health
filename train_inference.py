@@ -9,6 +9,7 @@ from abi_aki.config import load_config
 from abi_aki.data_audit import write_json
 from abi_aki.modeling import infer, train
 from abi_aki.readiness import TrainingDataError, read_training_data
+from abi_aki.storage import prepared_metadata_path
 
 
 def main(argv=None):
@@ -48,7 +49,7 @@ def main(argv=None):
         model_path = args.trained_model
         mode = "inference_only"
     else:
-        config = load_config(args.data_dir / "config.json")
+        config = load_config(prepared_metadata_path(args.data_dir, "config.json"))
         if args.config:
             # Merge only explicit overrides; keep extraction provenance/synthetic marker.
             config.update(json.loads(Path(args.config).read_text()))

@@ -7,7 +7,7 @@
 -- Prerequisites:
 --   01_cohort.sql
 --   02_chartevents.sql
---   02_chartevents_variants.sql
+-- Historical reference counts below describe the original 39 items.
 --
 -- All statements are read-only and can be executed
 -- individually or sequentially.
@@ -72,9 +72,9 @@ FROM `mimic-iv-data-515903.abi_aki_v31.cohort`;
 
 
 -- --------------------------------------------------
--- A3. Verify all 39 selected chart item IDs
+-- A3. Verify all 44 selected chart item IDs
 -- --------------------------------------------------
--- Expected: 39 FOUND
+-- Expected: 44 FOUND
 --           0 MISSING
 --           0 WRONG TABLE
 
@@ -105,7 +105,7 @@ WITH expected_items AS (
         224144, 224145, 224153, 226457,
 
         -- Textual RRT indicators
-        227290, 225965
+        227290, 225965, 226732, 223849, 229314, 223848, 226531
     ]) AS itemid
 )
 
@@ -200,7 +200,7 @@ SELECT
             < CAST(c.intime AS DATETIME)
 
         AND ce.itemid NOT IN (
-            226512, 224639, 226707, 226730
+            226512, 224639, 226707, 226730, 226531
         )
     ) AS invalid_pre_icu_events,
 
@@ -225,7 +225,7 @@ SELECT
             224191, 225806, 225807,
             228004, 228005, 228006,
             224144, 224145, 224153, 226457,
-            227290, 225965
+            227290, 225965, 226732, 223849, 229314, 223848, 226531
         )
     ) AS unexpected_itemids
 
@@ -314,7 +314,7 @@ SELECT
     COUNT(DISTINCT stay_id),
     COUNT(DISTINCT itemid)
 
-FROM `mimic-iv-data-515903.abi_aki_v31.chartevents_day1_relaxed`
+FROM (SELECT x.* FROM `mimic-iv-data-515903.abi_aki_v31.chartevents` x JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` b USING (stay_id) WHERE x.charttime BETWEEN b.intime AND b.prediction_time)
 
 UNION ALL
 
@@ -324,7 +324,7 @@ SELECT
     COUNT(DISTINCT stay_id),
     COUNT(DISTINCT itemid)
 
-FROM `mimic-iv-data-515903.abi_aki_v31.chartevents_day1_strict`;
+FROM (SELECT x.* FROM `mimic-iv-data-515903.abi_aki_v31.chartevents` x JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` b USING (stay_id) WHERE x.charttime BETWEEN b.intime AND b.prediction_time AND x.storetime <= b.prediction_time);
 
 
 -- --------------------------------------------------
@@ -370,7 +370,7 @@ SELECT
         2
     ) AS loss_pct
 
-FROM `mimic-iv-data-515903.abi_aki_v31.chartevents_day1_relaxed` AS ce
+FROM (SELECT x.* FROM `mimic-iv-data-515903.abi_aki_v31.chartevents` x JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` b USING (stay_id) WHERE x.charttime BETWEEN b.intime AND b.prediction_time) AS ce
 
 INNER JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` AS c
     ON ce.stay_id = c.stay_id;
@@ -399,7 +399,7 @@ SELECT
         > CAST(c.prediction_time AS DATETIME)
     ) AS late_storetime
 
-FROM `mimic-iv-data-515903.abi_aki_v31.chartevents_day1_strict` AS ce
+FROM (SELECT x.* FROM `mimic-iv-data-515903.abi_aki_v31.chartevents` x JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` b USING (stay_id) WHERE x.charttime BETWEEN b.intime AND b.prediction_time AND x.storetime <= b.prediction_time) AS ce
 
 INNER JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` AS c
     ON ce.stay_id = c.stay_id;
@@ -444,7 +444,7 @@ WITH item_statistics AS (
             THEN ce.stay_id
         END) AS strict_patients
 
-    FROM `mimic-iv-data-515903.abi_aki_v31.chartevents_day1_relaxed` AS ce
+    FROM (SELECT x.* FROM `mimic-iv-data-515903.abi_aki_v31.chartevents` x JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` b USING (stay_id) WHERE x.charttime BETWEEN b.intime AND b.prediction_time) AS ce
 
     INNER JOIN `mimic-iv-data-515903.abi_aki_v31.cohort` AS c
         ON ce.stay_id = c.stay_id
@@ -743,3 +743,8 @@ LEFT JOIN `physionet-data.mimiciv_3_1_icu.d_items` AS d
 GROUP BY b.itemid, d.label
 
 ORDER BY b.itemid;
+
+-- Restore the original subset by excluding the five additions.
+SELECT COUNT(*) AS expanded_rows,
+ COUNTIF(itemid NOT IN (226732,223849,229314,223848,226531)) AS original_rows
+FROM `mimic-iv-data-515903.abi_aki_v31.chartevents`;
