@@ -1,0 +1,13 @@
+{
+  "source_run": "03_final_evaluation/run_001",
+  "source_manifest_sha256": "2c088569aa00ef389d0253fd72b95719e38a591182154758ec741ab2600eafe4",
+  "ablation_run": "04_feature_ablation/run_001",
+  "ablation_manifest_sha256": "af994a8d034b0fcbb166fe8aceecdbe4c054def18c8ed8f8a1c42462820582c1",
+  "top_k": 15,
+  "dependence": ["urine_ml", "urine_covered_hours", "creatinine_last"],
+  "max_bins": 10,
+  "min_bin_size": 20,
+  "lr_trial": 4,
+  "margin_atol": 0.00001,
+  "probability_atol": 0.000002
+}

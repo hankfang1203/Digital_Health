@@ -45,3 +45,6 @@ credentials*.json
 .netrc
 
 /preprocessed_data
+
+# Per-run predictions, figures and fitted models
+/experiments/

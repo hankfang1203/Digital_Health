@@ -71,19 +71,23 @@ def validation_folds(frame):
 
 
 def verify_fold(folder, parts, predictors, limit):
+    """Check saved tables against a training-only fit and return the verified inputs."""
     train = parts["train"]
     refit = TabularPreprocessor(limit).fit(train[predictors])
     ready = folder / READY
     check(read_json(ready / "feature_metadata.json") == feature_metadata(refit, train),
           "Saved preprocessing differs from a training-only fit")
+    tables = {}
     for name, rows in parts.items():
         pd.testing.assert_frame_equal(
             rows, read_csv(folder / "split" / f"{name}.csv"), check_dtype=False, check_exact=True,
         )
+        tables[name] = read_csv(ready / f"{name}.csv")
         pd.testing.assert_frame_equal(
-            transformed_rows(refit, rows, predictors), read_csv(ready / f"{name}.csv"),
+            transformed_rows(refit, rows, predictors), tables[name],
             check_dtype=False, rtol=1e-12, atol=1e-12,
         )
+    return refit, tables
 
 
 def build_folds(release, variant="updated_v1", output=None):
