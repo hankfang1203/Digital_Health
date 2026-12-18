@@ -1,0 +1,6 @@
+{
+  "input_format": "bigquery_v31",
+  "data_root": "data/mimiciv_3_1/raw",
+  "dataset_version": "3.1",
+  "variant": "updated_v1"
+}

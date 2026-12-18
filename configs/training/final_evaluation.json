@@ -1,0 +1,29 @@
+{
+  "decision_date": "2026-12-13",
+  "selection_run": "02_tuning_and_selection/run_002",
+  "selection_manifest_sha256": "91e6aea51e0560260a9068e47dd046a2d7f3f7c1aab56f444d0c98415a47d5bb",
+  "selection_sha256": "46bd3ef4bfb6f7e7e9be3eafd4d1df72f505b816b362fedfdc609be4f2f367b0",
+  "expected_test_patients": 390,
+  "recalibrate": false,
+  "bootstrap": {"iterations": 2000, "seed": 42, "method": "patient percentile 95%"},
+  "calibration": "Ten quantile groups, calibration-in-the-large with unit slope, joint intercept and slope",
+  "secondary_analyses": {
+    "ablation": {
+      "design": "Use the saved five development folds, trial 35 settings and fold-specific preprocessing. Remove features before preprocessing, including their missingness indicators. Compare paired changes in AP, AUROC and Brier against A. Keep cohort and outcome fixed.",
+      "A": "Full Advanced",
+      "B": "Nine static Baseline predictors only",
+      "C_remove": ["creatinine_mean", "creatinine_min", "creatinine_max", "creatinine_last", "creatinine_std", "creatinine_slope"],
+      "D_remove": ["urine_ml", "urine_covered_hours"],
+      "E_remove": "Union of C and D",
+      "F_remove": ["fluid_completed_ml", "vasopressor_use", "ventilation_documented", "mannitol_use", "hypertonic_saline_use"]
+    },
+    "subgroups": {
+      "design": "Reuse saved test predictions and the same cutoff. Report group size, cases, prevalence, AP, AUROC, Brier, sensitivity, specificity and patient bootstrap intervals where estimable. Report missing membership separately. No selection or refitting.",
+      "age": ["<65", ">=65"],
+      "gender": ["M", "F"],
+      "history_ckd": ["documented", "no prior documentation"],
+      "overlapping_retrospective_flags": ["abi_tbi", "abi_subarachnoid", "abi_intracerebral", "abi_ischemic_stroke"]
+    },
+    "interpretation": "Global SHAP for the frozen XGBoost fit. Keep patient-level outputs private."
+  }
+}

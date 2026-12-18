@@ -1,0 +1,9 @@
+{
+  "primary_model": "xgboost",
+  "setting": "tuned",
+  "trial": 35,
+  "tuning_manifest_sha256": "b6e051fbaefe6303bb7e73e31f5aad321bdef0714c8d50fecbf79edc60551d03",
+  "supersedes": "02_tuning_and_selection/run_001",
+  "decision_date": "2026-12-13",
+  "reason": "Post-hoc development review selected XGBoost before testing. Its mean AP was 0.000551 below CatBoost, with higher mean AUROC, lower mean Brier score and a pooled calibration slope closer to one."
+}

@@ -12,15 +12,20 @@ Example:
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from abi_aki.config import validate_config
 from abi_aki.data_audit import write_json
 from abi_aki.labels import build_labels
 from abi_aki.prepare import flowchart
 from abi_aki.readiness import assess_training_data
+from abi_aki.storage import prepared_metadata_path
 
 # Keys that only affect labelling (safe to change without re-extracting events).
 LABEL_ONLY_KEYS = {"urine_max_gap_hours", "urine_first_record_policy", "baseline_urine_policy", "creatinine_reference_policy",
@@ -53,7 +58,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.output.exists() and any(args.output.iterdir()):
         raise FileExistsError("Choose a new, empty output directory")
-    config = json.loads((args.prepared / "config.json").read_text())
+    config_path = prepared_metadata_path(args.prepared, "config.json")
+    config = json.loads(config_path.read_text())
+    if config.get("input_format") == "bigquery_v31":
+        raise ValueError("Relabeling needs saved event archives. Use preprocess.py with the v3.1 export configuration.")
     defaults = json.loads((Path(__file__).resolve().parents[1] / "abi_aki/default_config.json").read_text())
     for key, value in defaults.items():
         config.setdefault(key, value)  # keys introduced after the source extraction
@@ -67,27 +75,31 @@ def main(argv=None):
     events = {name: read_timed(args.prepared / "events" / f"{name}.csv.gz") for name in ["numeric", "urine", "rrt"]}
     labels = build_labels(cohort, events, config)
     args.output.mkdir(parents=True, exist_ok=True)
+    regenerated = {"config.json", "flowchart.json", "training_readiness.json", "status.json", "cohort_flow.json"}
     for path in args.prepared.iterdir():
-        if path.name in {"labels.csv", "config.json", "flowchart.json", "training_readiness.json", "status.json", "cohort_flow.json"}:
+        if path.name in regenerated | {"labels.csv"}:
             continue
         target = args.output / path.name
-        if path.is_dir():
+        if path.name == "metadata" and path.is_dir():
+            shutil.copytree(path, target, ignore=shutil.ignore_patterns(*regenerated))
+        elif path.is_dir():
             target.symlink_to(path.resolve(), target_is_directory=True)
         else:
             shutil.copy2(path, target)
     features = pd.read_csv(args.prepared / "features.csv")
     labels.to_csv(args.output / "labels.csv", index=False)
-    write_json(args.output / "config.json", config)
-    flow = json.loads((args.prepared / "cohort_flow.json").read_text())
+    metadata_output = args.output / config_path.parent.relative_to(args.prepared)
+    write_json(metadata_output / "config.json", config)
+    flow = json.loads(prepared_metadata_path(args.prepared, "cohort_flow.json").read_text())
     _, readiness = assess_training_data(features, labels, config["training_baseline"])
     flow.update(label_status_counts={str(k): int(v) for k, v in labels.label_status.value_counts().items()},
                 supervised_patients=readiness["supervised_patients"], supervised_class_counts=readiness["supervised_class_counts"],
                 relabeled_from=str(args.prepared.resolve()), overrides=args.set)
-    write_json(args.output / "cohort_flow.json", flow)
+    write_json(metadata_output / "cohort_flow.json", flow)
     chart = flowchart(flow, features, labels)
-    write_json(args.output / "flowchart.json", chart)
-    write_json(args.output / "training_readiness.json", readiness)
-    write_json(args.output / "status.json", {"status": "prepared", "training_ready": readiness["training_ready"],
+    write_json(metadata_output / "flowchart.json", chart)
+    write_json(metadata_output / "training_readiness.json", readiness)
+    write_json(metadata_output / "status.json", {"status": "prepared", "training_ready": readiness["training_ready"],
                                              "real_training_completed": False, "relabeled": True})
     print(json.dumps({k: chart[k] for k in ["included", "aki_group", "non_aki_group", "consistency_check"]}))
 

@@ -1,5 +1,7 @@
 # ABI → AKI prediction research pipeline
 
+For MIMIC-IV 3.1, see the [data pipeline guide](docs/DATA_PIPELINE.md) and the [preprocessing runbook](docs/EXPORT_PREPROCESSING.md). The publication workflow below uses the full 2.2 release.
+
 Publication snapshot: 2026-11-26. MIMIC-IV **2.2**, feature schema **5**.
 
 Use data available by ICU hour 24 to study new AKI in (24,168] hours,

@@ -9,6 +9,13 @@ from pathlib import Path
 from .data_audit import write_json
 
 
+def prepared_metadata_path(prepared, name):
+    """Prefer structured export metadata while supporting older flat outputs."""
+    prepared = Path(prepared)
+    nested = prepared / "metadata" / name
+    return nested if nested.is_file() else prepared / name
+
+
 def save_inspection_tables(output, cohort, patients, admissions, stays, events):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)

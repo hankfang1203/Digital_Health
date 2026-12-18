@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .events import CHART_ITEMS, LAB_ITEMS
-from .labels import available_urine, covered_volume, landmark_assessment, select_weight, urine_intervals
+from .labels import available_urine, covered_volume, landmark_assessment, reference_weight, urine_intervals
 
 
 STATS = ["mean", "min", "max", "last", "std", "slope"]
@@ -43,7 +43,7 @@ def build_features(cohort, events, config):
         for name in ["age", "gender", "race", "history_ckd", "history_diabetes", "history_hypertension", "history_hyperlipidemia", "has_prior_admission"]:
             row[name] = getattr(stay, name, np.nan)
         stay_numeric = grouped["numeric"].get(stay.stay_id, events["numeric"].iloc[:0])
-        weight, weight_source = select_weight(stay_numeric.loc[stay_numeric.feature.eq("weight")], stay.intime,
+        weight, weight_source = reference_weight(stay_numeric, stay.intime,
                                               config["weight_lookback_days"], cutoff, stored_by=cutoff)
         row["admission_weight_kg"] = np.nan if weight is None else weight
         row["admission_weight_source"] = weight_source

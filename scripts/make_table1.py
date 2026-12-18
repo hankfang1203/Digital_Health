@@ -9,11 +9,17 @@ Example:
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy import stats
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from abi_aki.storage import prepared_metadata_path
 
 RACE_GROUPS = [("White", "WHITE"), ("Black", "BLACK"), ("Hispanic/Latino", "HISPANIC"), ("Asian", "ASIAN")]
 UNKNOWN_RACE = {"UNKNOWN", "UNABLE TO OBTAIN", "PATIENT DECLINED TO ANSWER"}
@@ -260,7 +266,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     args.output.mkdir(parents=True, exist_ok=True)
     frame = load(args.prepared)
-    config = json.loads((args.prepared / "config.json").read_text())
+    config = json.loads(prepared_metadata_path(args.prepared, "config.json").read_text())
     meta = (f"Source: {args.prepared}. MIMIC-IV {config['dataset_version']}, schema v{config['feature_schema_version']}; "
             f"outcome: new KDIGO AKI in (24 h, min(ICU discharge, 168 h)]; criteria={config.get('aki_criteria', 'creatinine_and_urine')}, "
             f"baseline_requirement={config.get('baseline_requirement')}.")

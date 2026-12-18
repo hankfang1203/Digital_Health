@@ -90,6 +90,23 @@ class ReadinessTests(unittest.TestCase):
             training.assert_not_called()
             self.assertEqual(original, {p.name: p.read_bytes() for p in path.iterdir()})
 
+    def test_readiness_prefers_nested_metadata_and_supports_flat_layout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            features, labels = cohort()
+            features["eligibility_status"] = "unknown_baseline"
+            features.to_csv(path / "features.csv", index=False)
+            labels.to_csv(path / "labels.csv", index=False)
+            flat = path / "config.json"
+            nested = path / "metadata" / "config.json"
+            write_json(flat, {"training_baseline": "landmark"})
+            write_json(nested, {"training_baseline": "retrospective"})
+            _, report = train_inference.read_training_data(path)
+            self.assertEqual(report["supervised_patients"], 20)
+            nested.unlink()
+            _, report = train_inference.read_training_data(path)
+            self.assertEqual(report["supervised_patients"], 0)
+
     def test_untrainable_fails_before_output_and_model_fit(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); data = root / "data"; data.mkdir()

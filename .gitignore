@@ -43,3 +43,8 @@ credentials*.json
 *.p12
 *.pfx
 .netrc
+
+/preprocessed_data
+
+# Per-run predictions, figures and fitted models
+/experiments/

@@ -7,9 +7,15 @@ Example:
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from abi_aki.storage import prepared_metadata_path
 
 from abi_aki.events import CHART_ITEMS, LAB_ITEMS, LIMITS
 from abi_aki.features import NUMERIC_CONCEPTS, STATS, feature_groups
@@ -56,7 +62,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     groups = feature_groups()
-    mapping = json.loads((args.prepared / "item_mapping.json").read_text())
+    mapping = json.loads(prepared_metadata_path(args.prepared, "item_mapping.json").read_text())
     experiment = json.loads((args.run / "experiment.json").read_text())
     retained = {e["experiment"]: set(e["retained_features"]) for e in experiment["experiments"]}
     kept = retained.get("advanced__lr") or next(iter(v for k, v in retained.items() if k.startswith("advanced")))
