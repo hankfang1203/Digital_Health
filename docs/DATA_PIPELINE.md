@@ -95,11 +95,17 @@ From the repository root, build into a new release ID and verify any saved relea
 
 ### Five-fold model selection
 
+See the [fixed-settings notebook](../notebooks/01_fixed_settings.ipynb) and [tuning and selection notebook](../notebooks/02_tuning_and_selection.ipynb) for five-fold results. Both use the same development patients and fold assignments. The [model training plan](MODEL_TRAINING_PLAN.md) describes run instructions, experiment outputs and the single held-out evaluation and prespecified secondary analyses.
+
 Use the [saved folds for updated_v1](../data/mimiciv_3_1/releases/cv/v1/updated_v1/README.md). The [fold builder](../abi_aki/cv_folds.py) combines the untouched training and validation partitions into 2,201 development patients. It stratifies by AKI with seed 42. Each patient appears in validation once. The 390 test patients stay separate.
 
 1. Train and validate within the same fold using its `split+transformed/` files. Remove `aki_label` from model inputs. The legacy training entry point still creates its own split.
 2. Repeat across five folds and aggregate validation scores. Each fold learns its own preprocessing, so the encoded columns can differ. Use `split/` if fitting additional preprocessing.
-3. After model selection, refit preprocessing and the model on all development patients. Apply this final fit to the untouched test partition once.
+3. In 02, compare fixed and tuned configurations by mean fold AP. Record the post-hoc choice of XGBoost after reviewing development metrics and freeze its original-probability cutoff.
+4. In [03](../notebooks/03_final_evaluation.ipynb), refit preprocessing and XGBoost on all 2,201 development patients. Score the 390 held-out patients once. Assess calibration on the original probabilities. Keep the model, cutoff and private predictions frozen.
+5. [Notebook 04](../notebooks/04_feature_ablation.ipynb) uses the saved development assignments directly. Each ablation removes raw predictors before fitting the fold-specific transformations, which also removes their missingness indicators. [Results and paired comparisons](../reports/FEATURE_ABLATION_20261213.md)
+6. [Notebook 05](../notebooks/05_subgroup_analysis.ipynb) links the saved Step 03 predictions to subgroup membership in memory. It retains the original flags, reports overlapping ABI groups separately and saves [aggregate estimates and intervals](../reports/SUBGROUP_ANALYSIS_20261213.md). The model and test split stay closed.
+7. [Notebook 06](../notebooks/06_interpretation.ipynb) summarizes the frozen Step 03 model's SHAP contributions on the 2,201 development patients. The runner applies the saved transformer to the original training and validation predictors. It checks rankings and logistic coefficients with the five saved Step 02 fold models. Neither test records nor test predictions are needed. [Aggregate results and limitations](../reports/INTERPRETATION_20261214.md)
 
 To generate the folds from the repository root, run the command below. If the destination already exists, pass `--output` with a new directory. Use `--variant original` for a separate run on the reference cohort.
 
